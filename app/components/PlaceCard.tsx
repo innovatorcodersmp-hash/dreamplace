@@ -135,11 +135,11 @@ export const PlaceCard: React.FC<PlaceCardProps> = ({ place, onUpdate, onDelete,
       className="glass-card rounded-2xl overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:shadow-xl hover:shadow-rose-500/10 flex flex-col group relative border border-white/10"
     >
       {/* Balanced Image Thumbnail (h-40 sm:h-44) */}
-      <div className="relative w-full h-40 sm:h-44 overflow-hidden bg-slate-900 shrink-0">
+      <div className="relative w-full h-40 sm:h-44 overflow-hidden bg-slate-950 shrink-0 flex items-center justify-center">
         <img
           src={place.imageUrl || "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80"}
           alt={place.title}
-          className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+          className="w-full h-full object-contain transition-transform duration-500 ease-out group-hover:scale-105"
           loading="lazy"
         />
 
