@@ -2,15 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { del } from "@vercel/blob";
 
-function isVercelBlobUrl(url: string | null | undefined): boolean {
-  if (!url) return false;
-  return (
-    url.includes(".public.blob.vercel-storage.com") ||
-    url.includes("blob.vercel-storage.com")
-  );
+async function deleteBlobIfRemote(url: string | null | undefined) {
+  if (!url || !url.startsWith("https://")) return;
+  try {
+    await del(url, { token: process.env.BLOB_READ_WRITE_TOKEN });
+  } catch (err) {
+    console.warn("Could not delete blob:", url, err);
+  }
 }
 
-// PATCH /api/places/[id] - Update status, isFavorite, or other place details
+// PATCH /api/places/[id] - Update status, isFavorite, or details
 export async function PATCH(
   request: NextRequest,
   { params }: { params: { id: string } }
@@ -55,14 +56,9 @@ export async function PATCH(
     if (
       existingPlace &&
       existingPlace.imageUrl &&
-      existingPlace.imageUrl !== body.imageUrl &&
-      isVercelBlobUrl(existingPlace.imageUrl)
+      existingPlace.imageUrl !== body.imageUrl
     ) {
-      try {
-        await del(existingPlace.imageUrl);
-      } catch (blobError) {
-        console.error("Failed to delete old blob from Vercel Blob storage:", blobError);
-      }
+      await deleteBlobIfRemote(existingPlace.imageUrl);
     }
 
     return NextResponse.json(updatedPlace, { status: 200 });
@@ -75,7 +71,7 @@ export async function PATCH(
   }
 }
 
-// DELETE /api/places/[id] - Remove place from database
+// DELETE /api/places/[id] - Delete record and remove image from Vercel Blob
 export async function DELETE(
   request: NextRequest,
   { params }: { params: { id: string } }
@@ -95,18 +91,13 @@ export async function DELETE(
       return NextResponse.json({ error: "Place not found" }, { status: 404 });
     }
 
+    // Delete record from database
     await prisma.place.delete({
       where: { id },
     });
 
-    // Clean up Vercel Blob storage if image was hosted on Vercel Blob
-    if (isVercelBlobUrl(existingPlace.imageUrl)) {
-      try {
-        await del(existingPlace.imageUrl);
-      } catch (blobError) {
-        console.error("Failed to delete blob from Vercel Blob storage:", blobError);
-      }
-    }
+    // Remove remote blob if imageUrl is an HTTPS URL
+    await deleteBlobIfRemote(existingPlace.imageUrl);
 
     return NextResponse.json(
       { success: true, message: "Place deleted successfully" },
